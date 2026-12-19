@@ -89,3 +89,9 @@ def test_two_announcements_on_one_day_are_rejected():
     case = make_small_case(["2024-01-02", "2024-01-02"])
     with pytest.raises(AssertionError):
         build_panel(*case, responses=["x"], horizons=[1])
+
+
+def test_calendar_does_not_cover_dates_after_last_meeting():
+    case = make_small_case(["2024-01-10"])
+    row = build_panel(*case, responses=["x"], horizons=[1]).iloc[0]
+    assert not row.calendar_covers

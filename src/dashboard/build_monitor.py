@@ -55,7 +55,7 @@ def markdown_table(table: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
-def charts(con) -> None:
+def charts(con, out=OUT) -> None:
     obs = con.execute("SELECT series, date, value FROM observations WHERE date >= ?", [CHART_START]).df()
     wide = obs.pivot(index="date", columns="series", values="value")
     panels = [
@@ -87,17 +87,18 @@ def charts(con) -> None:
     fig.text(0.02, 0.005, "Daily data. Sources: ECB (EUR/USD, CISS), Bundesbank (German yield), "
              "FRED (US yield, Brent, VIX).", fontsize=7.5, color="#444444")
     fig.tight_layout(rect=(0, 0.02, 1, 0.96))
-    fig.savefig(OUT / "monitor_charts.png", dpi=150)
+    fig.savefig(out / "monitor_charts.png", dpi=150)
+    plt.close(fig)
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(DB_FILE, read_only=True)
-    table = summary(con)
-    charts(con)
+    with duckdb.connect(DB_FILE, read_only=True) as con:
+        table = summary(con)
+        charts(con)
 
     downloaded = pd.read_csv("data/raw/download_log.csv")["downloaded_utc"].str[:10].max()
-    page = f"""# Global markets monitor
+    page = fr"""# Global markets monitor
 
 Data downloaded on {downloaded}. Each series shows its latest observation; the
 dates differ because sources publish with different delays. Changes are in
@@ -112,8 +113,8 @@ for the broad dollar index).
 
 ![Monitor charts](monitor_charts.png)
 
-Rebuild with `make monitor`. To update the data first, run `make download`;
-the event-study results in the README and the note would change too.
+Rebuild this snapshot with `make monitor`. Run `make refresh` for a separate
+market update in `outputs/live/`. The study sample stays fixed.
 """
     (OUT / "monitor.md").write_text(page)
 

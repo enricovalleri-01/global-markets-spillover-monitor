@@ -9,7 +9,7 @@ and figure from the raw files.
 The project has three outputs: the event study below, a two-page
 [policy note](note/policy_note.md) on its results, and a
 [monitor](outputs/monitor/monitor.md) of where exchange rates, yields, oil and
-financial stress stand today.
+financial stress stood in October 2026. Run `make refresh` for a new snapshot.
 
 ## The idea in one picture
 
@@ -90,8 +90,8 @@ Some choices you might question:
   come out in the morning. A window from the day before to the day after
   contains the reaction in both cases. The cost is a wider window with other
   news in it, so I describe the results as cumulative daily responses. Horizon
-  h is the h-th observation after the announcement day: weekends and holidays
-  are skipped, so h counts observations, not calendar days.
+  h is the h-th observation after the announcement day: h counts available observations,
+  including rare weekend CISS records.
 - **The surprise comes from a 30-minute window.** Bauer and Swanson measure it
   in interest rate futures around the announcement and remove the part that
   macro and financial data released earlier could predict. I use their
@@ -114,11 +114,37 @@ calendar starts in March 1999), with the raw surprise instead of the
 orthogonalised one, with scheduled meetings only, and without 8 October 2008,
 when the Fed and the ECB cut rates together. The yield and exchange-rate
 estimates keep their sign in all of them. The exchange rate is significant at
-10% in all five at h = 1 and 2, and in none at h = 5. Four yield estimates lose
+10% in all five at h = 1 and 2, and in none of the original five at h = 5. Four yield estimates lose
 significance: the German and US yields at h = 2 without windows with an ECB
 meeting, and the German yield at h = 2 and 5 with the raw surprise. The
 comparison shows that the German estimate is sensitive to those windows; it
 cannot tell whether that reflects ECB news or a different sample.
+
+### Additional sensitivity checks
+
+At h = 2 the German yield response changes little when the shock definition
+changes on the same dates. It falls when the raw series adds 12 announcements
+from March to December 2020.
+
+| German yield, bp (HAC p-value) | Events | h = 1 | h = 2 | h = 5 |
+| --- | ---: | ---: | ---: | ---: |
+| Orthogonalised, common dates | 201 | 2.43 (.024) | 2.92 (.031) | 4.81 (.018) |
+| Raw, common dates | 201 | 2.25 (.040) | 2.91 (.035) | 4.17 (.023) |
+| Raw, all available dates | 213 | 1.92 (.064) | 2.04 (.155) | 3.12 (.111) |
+
+[Common-sample estimates](outputs/tables/common_sample.csv) also show a weaker
+euro at h = 5 with the raw shock on common dates (−0.39%, p = .044).
+The baseline estimate is −0.27% (p = .260). Evidence for persistence depends
+on the specification.
+
+[Leave-one-out estimates](outputs/tables/leave_one_out.csv) drop each baseline
+announcement in turn and recompute Newey-West errors on the remaining events.
+At h = 1 the German response ranges from 2.01 to 3.05 bp and EUR/USD from
+−0.49% to −0.37%. Both yields and EUR/USD retain their signs and remain
+significant at 10% in every refit at h = 1 and 2. At h = 5 only one omission
+makes EUR/USD significant at 10%, dropping 16 September 2008. These 2,412
+overlapping refits are influence diagnostics. Their ranges are not confidence
+intervals. Both checks were added after the original study.
 
 ## What this does not show
 
@@ -141,31 +167,36 @@ cannot tell whether that reflects ECB news or a different sample.
 ## How to run it
 
 You need Python 3.12 and `make`. The committed results were produced with
-Python 3.12.9 and the package versions pinned in `requirements.txt`; other
-versions give the same numbers but figures can differ pixel by pixel.
+Python 3.12.9 and the package versions pinned in `requirements.txt`; rendering can vary across platforms.
 
-```
-make setup   # create .venv and install requirements.txt
-make         # build the database, estimate, draw the figure, run the tests
+```sh
+make setup        # install the pinned packages
+make              # rebuild the study and snapshot, then run tests
+make diagnostics  # run only the additional sensitivity checks and database step
+make refresh      # optional network request for the seven market series
 ```
 
-`make` reads only the files already in `data/raw/`, so you get the numbers in
-this README. `make download` fetches fresh data from the sources; the sample
-and the results will change with it.
+The default build uses the committed inputs. A refresh writes a separate UTC
+directory under `outputs/live/` with raw data, download log, Markdown, PNG and
+Excel. It checks series identifiers, dates, values and historical coverage
+against the research snapshot before publishing. Check observation dates for
+publication delays. The previous snapshots remain available if a source fails.
+`make download` is an alias for `make refresh`. The old command that replaced
+research inputs has been retired.
 
 The steps behind `make`:
 
 | Step | Command | Output |
 | --- | --- | --- |
-| Download (optional) | `.venv/bin/python -m src.ingest.download` | `data/raw/`, `download_log.csv` |
+| Diagnostics | `.venv/bin/python -m src.models.diagnostics` | `outputs/tables/common_sample.csv`, `leave_one_out.csv` |
 | Database | `.venv/bin/python -m src.transform.build_database` | `data/processed/monitor.duckdb` |
 | Estimates | `.venv/bin/python -m src.models.local_projections` | `outputs/tables/` |
 | Figures | `.venv/bin/python -m src.models.plot_baseline`, then `src.models.plot_robustness` and `src.models.plot_scatter` | `outputs/figures/` |
 | Monitor | `.venv/bin/python -m src.dashboard.build_monitor` | `outputs/monitor/`, `outputs/excel/` |
 
-The six tests in `tests/` check the sample size, the units of each change, the
+The tests in `tests/` check the sample size, the units of each change, the
 windows on a small made-up calendar with a holiday and a weekend, and that the
-SQL view and the Python code give the same windows.
+SQL view and the Python code give the same windows. They also cover sample alignment, single-event omissions, raw file fingerprints and failed updates.
 
 ## Repository layout
 
@@ -191,8 +222,7 @@ index, which starts then), with charts since 2019. The summary
 is one SQL query, [`sql/monitor_summary.sql`](sql/monitor_summary.sql). The
 same table and the estimates are exported to
 [`outputs/excel/global_markets_monitor.xlsx`](outputs/excel/global_markets_monitor.xlsx).
-The monitor uses the data downloaded on 12 October 2026; `make download` then
-`make` updates it, and the event-study results with it.
+The monitor uses the data downloaded on 12 October 2026. Live snapshots contain only market data.
 
 ## Next steps
 

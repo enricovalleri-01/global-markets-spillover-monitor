@@ -22,5 +22,5 @@ for the broad dollar index).
 
 ![Monitor charts](monitor_charts.png)
 
-Rebuild with `make monitor`. To update the data first, run `make download`;
-the event-study results in the README and the note would change too.
+Rebuild this snapshot with `make monitor`. Run `make refresh` for a separate
+market update in `outputs/live/`. The study sample stays fixed.
