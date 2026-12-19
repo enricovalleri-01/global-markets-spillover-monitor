@@ -44,8 +44,8 @@ and Kremer, 2023), and the US 10-year Treasury yield as a benchmark.
 Most FOMC statements are released in the European evening, after that day's
 European prices are recorded, so for each announcement I measure the change
 from the last observation before the announcement day to the h-th observation
-after it. Weekends and holidays are skipped, so h counts observations, not
-calendar days. I regress this change on the surprise, one regression per series
+after it. Horizons count available observations, including rare weekend
+CISS records. I regress this change on the surprise, one regression per series
 and horizon, which is a local projection (Jordà, 2005). Standard errors are
 Newey-West (1987) with two lags, because announcements that are close in time
 have overlapping windows. Conclusions are based on horizons 1, 2 and 5, fixed
@@ -96,7 +96,7 @@ when the Fed and the ECB cut rates together.
 
 - **The early exchange-rate response is the most stable result.** At h = 1 it
   ranges from -0.44% to -0.54% across the five specifications, and at h = 1 and
-  h = 2 it is significant in all of them. At h = 5 it is significant in none.
+  h = 2 it is significant in all of them. At h = 5 it is significant in none of these five.
 - **The yield responses keep their sign everywhere.** The German estimates
   range from 1.8 to 5.6 basis points. Four yield estimates lose significance at
   the 10% level: the German yield at h = 2 and the US yield at h = 2 when
@@ -107,6 +107,21 @@ when the Fed and the ECB cut rates together.
 - **With scheduled meetings only, both yield responses are larger and more
   precisely estimated.** One possible explanation, not tested here, is that
   emergency announcements tend to coincide with turbulent markets.
+
+### Follow-up checks · December 2026
+
+Holding the 201 announcement dates fixed, the raw shock gives German yield
+responses of 2.25, 2.91 and 4.17 bp, all significant at 5%. Adding the 12
+extra 2020 observations weakens the estimates at h = 2 and 5. For EUR/USD,
+the raw shock on common dates gives −0.39% at h = 5 (p = .044). The evidence
+for a persistent depreciation is sensitive to the sample and shock definition.
+
+Dropping each announcement in turn preserves the early yield and exchange-rate
+results at h = 1 and 2. For the CISS, excluding ECB windows yields a marginal
+positive estimate at h = 5 (0.0138, p = .097). Given the number of comparisons,
+this isolated result offers little evidence of a systematic stress response.
+
+[Common dates](../outputs/tables/common_sample.csv) · [Single-event omissions](../outputs/tables/leave_one_out.csv)
 
 ## Implications
 

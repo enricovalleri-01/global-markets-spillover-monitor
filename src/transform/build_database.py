@@ -7,8 +7,10 @@ Run:  python -m src.transform.build_database
 """
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 RAW = Path("data/raw")
@@ -54,13 +56,25 @@ READERS = {
 }
 
 
-def load_observations() -> pd.DataFrame:
+def load_observations(root=RAW) -> pd.DataFrame:
     frames = []
     for name, (reader, path) in READERS.items():
+        path = root / path.relative_to(RAW)
+        code = SERIES[name][3]
+        if reader is read_ecb:
+            keys = pd.read_csv(path, usecols=["KEY"])["KEY"]
+            if keys.isna().any() or not keys.eq(code).all():
+                raise ValueError(f"{name}: unexpected ECB series")
+        elif pd.read_csv(path, nrows=0).columns[1] != code:
+            raise ValueError(f"{name}: unexpected series code")
         df = reader(path)
         df["date"] = pd.to_datetime(df["date"]).dt.date
         df["value"] = pd.to_numeric(df["value"])
         df = df.dropna(subset=["value"])  # days without a value are simply not stored
+        if (df.empty or df.date.isna().any() or df.date.duplicated().any()
+                or not np.isfinite(df.value).all()
+                or (SERIES[name][-1] == "log_pct" and (df.value <= 0).any())):
+            raise ValueError(f"{name}: invalid dates or values")
         df.insert(0, "series", name)
         frames.append(df)
     return pd.concat(frames, ignore_index=True)
@@ -89,8 +103,14 @@ def load_ecb_meetings() -> pd.DataFrame:
 
 def build() -> None:
     DB_FILE.parent.mkdir(parents=True, exist_ok=True)
-    DB_FILE.unlink(missing_ok=True)
-    con = duckdb.connect(str(DB_FILE))
+    with TemporaryDirectory(dir=DB_FILE.parent) as tmp:
+        staged = Path(tmp) / DB_FILE.name
+        with duckdb.connect(str(staged)) as con:
+            populate(con)
+        staged.replace(DB_FILE)
+
+
+def populate(con, root=RAW, *, markets_only=False):
     con.execute(Path("sql/schema.sql").read_text())
 
     # The DataFrames get a "_df" suffix so that their names cannot be confused
@@ -99,12 +119,14 @@ def build() -> None:
         [(name, *info) for name, info in SERIES.items()],
         columns=["series", "description", "unit", "source", "source_code", "change_type"],
     )
-    observations_df = load_observations()
-    announcements_df = load_announcements()
-    ecb_meetings_df = load_ecb_meetings()
+    observations_df = load_observations(root)
 
     con.execute("INSERT INTO series SELECT * FROM series_df")
     con.execute("INSERT INTO observations SELECT * FROM observations_df")
+    if markets_only:
+        return
+    announcements_df = load_announcements()
+    ecb_meetings_df = load_ecb_meetings()
     con.execute("INSERT INTO fomc_announcements SELECT * FROM announcements_df")
     con.execute("INSERT INTO ecb_meetings SELECT * FROM ecb_meetings_df")
     con.execute(Path("sql/event_windows.sql").read_text())
@@ -112,7 +134,6 @@ def build() -> None:
     for table in ["series", "observations", "fomc_announcements", "ecb_meetings"]:
         rows = con.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
         print(f"{table:20s} {rows:>8,} rows")
-    con.close()
 
 
 if __name__ == "__main__":

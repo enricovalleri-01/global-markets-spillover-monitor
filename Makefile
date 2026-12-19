@@ -5,23 +5,27 @@
 #                monitor, run the tests
 #   make clean   delete the database (it is rebuilt by the next "make")
 #
-# "make download" fetches the raw files again from the sources. It is not part
-# of "make" on purpose: new data would change the results, so I run it only
-# when I want to update the sample.
+# make refresh builds a separate market snapshot in outputs/live/.
 
 PYTHON = .venv/bin/python
 # the Python used to create the environment; the results were produced with 3.12
 SYSTEM_PYTHON ?= python3.12
 
-.PHONY: all setup download database estimates figure monitor test clean
+.PHONY: all setup download refresh database estimates figure monitor test clean
 
-all: figure monitor test
+all: figure monitor diagnostics test
+
+.PHONY: diagnostics
+diagnostics: database
+	$(PYTHON) -m src.models.diagnostics
 
 setup:
 	$(SYSTEM_PYTHON) -m venv .venv
 	$(PYTHON) -m pip install -r requirements.txt
 
-download:
+download: refresh
+
+refresh:
 	$(PYTHON) -m src.ingest.download
 
 database:

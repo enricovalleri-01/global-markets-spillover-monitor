@@ -65,6 +65,7 @@ def build_panel(series, observations, events, ecb_dates, responses=RESPONSES, ho
     # would be counted twice below.
     assert events["date"].is_unique, "two announcements on the same day"
 
+    calendar_start, calendar_end = ecb_dates.min(), ecb_dates.max()
     rows = []
     for name in responses:
         obs = observations[observations["series"] == name]
@@ -82,9 +83,9 @@ def build_panel(series, observations, events, ecb_dates, responses=RESPONSES, ho
                 # Is there an ECB meeting after the starting observation and up
                 # to the final one? This is a calendar match, by date only.
                 ecb_in_window = bool(((ecb_dates > dates[i_before]) & (ecb_dates <= dates[i])).any())
-                # The meeting calendar starts in March 1999: before that, "no
+                # The meeting calendar starts in March 1999: outside its span, "no
                 # meeting" cannot be told apart from "no data".
-                calendar_covers = bool(dates[i_before] >= ecb_dates.min())
+                calendar_covers = bool(calendar_start <= dates[i_before] and dates[i] <= calendar_end)
                 rows.append((
                     event_date, name, h, dates[i_before], dates[i],
                     change(values[i_before], values[i], change_type), ecb_in_window, calendar_covers,
